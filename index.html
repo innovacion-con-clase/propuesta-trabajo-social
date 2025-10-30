@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bienestar y Desarrollo Psicosocial</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Librería jsPDF para exportar a PDF --><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Librería html2canvas para capturar HTML como imagen --><script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- SDK de Firebase --><script type="module">
+        // --- SDKs de Firebase (v11.6.1) ---
+        import { initializeApp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // CAMBIO: Añadir "collection", "addDoc", "getDocs"
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        try {
+            // Exponer en un objeto global seguro para que el script legacy lo use.
+            window.firebaseSDK = {
+                initializeApp,
+                setLogLevel,
+                getAuth,
+                signInAnonymously,
+                signInWithCustomToken,
+                onAuthStateChanged,
+                getFirestore,
+                doc,
+                getDoc,
+                setDoc,
+                onSnapshot,
+                // CAMBIO: Exponer nuevas funciones
+                collection,
+                addDoc,
+                getDocs
+            };
+        } catch (e) {
+            console.error("Error crítico al exponer los módulos de Firebase:", e);
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Fondo general claro */
+            overflow-x: hidden; /* Evitar scroll horizontal por animaciones */
+        }
+
+        /* --- ESTILOS GENERALES PESTAÑAS Y TARJETAS --- */
+        .drop-zone { min-height: 200px; background-color: #ffffff; border-radius: 8px; padding: 16px; transition: background-color 0.3s ease; }
+        .drop-zone.drag-over { background-color: #eef2ff; border: 2px dashed #c7d2fe; }
+        .task-card { 
+            cursor: grab; background-color: #ffffff; border: 1px solid #e5e7eb; 
+            border-radius: 8px; padding: 12px; margin-bottom: 12px; 
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); 
+            transition: all 0.2s ease, opacity 0.3s ease;
+            transform: translateZ(0);
+            opacity: 1;
+        }
+        .task-card.dragging { opacity: 0.5; transform: scale(0.95); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .task-card:hover { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); border-color: #c7d2fe; }
+        .card-tag { font-size: 0.75rem; font-weight: 500; padding: 2px 8px; border-radius: 9999px; white-space: nowrap; }
+        .card-title { font-weight: 600; color: #1f2937; margin-top: 8px; word-break: break-word; }
+        .card-line { font-size: 0.8rem; color: #6b7280; margin-top: 4px; word-break: break-word; }
+        .tab-button { padding: 10px 20px; font-weight: 600; cursor: pointer; border-bottom: 4px solid transparent; color: #6b7280; transition: all 0.3s ease; }
+        .tab-button:hover { color: #374151; }
+        .tab-button.active { color: #4f46e5; border-color: #4f46e5; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        #export-pdf-button-container { display: none; }
+        #roles-grid-container { background-color: #f3f4f6; }
+
+        /* --- ESTILOS SISTEMA SOLAR "WOW" - 8 CUERPOS --- */
+        #tab-lineas {
+            background-color: #0c0a18; border-radius: 12px; padding: 32px;
+            min-height: 700px; position: relative; overflow: visible;
+        }
+        #tab-lineas::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background-image: radial-gradient(circle at 20% 30%, hsla(260, 60%, 50%, 0.15) 0%, transparent 40%), radial-gradient(circle at 80% 70%, hsla(190, 70%, 50%, 0.15) 0%, transparent 40%), radial-gradient(circle at 50% 50%, hsla(30, 80%, 50%, 0.1) 0%, transparent 30%);
+            background-size: 150% 150%; animation: cosmic-flow 60s linear infinite; z-index: 1;
+            pointer-events: none; /* <-- ESTA ES LA SOLUCIÓN CLAVE PARA LA NAVEGACIÓN */
+        }
+        @keyframes cosmic-flow { 0% { transform: translate(0%, 0%) rotate(0deg); } 25% { transform: translate(5%, -5%) rotate(90deg); } 50% { transform: translate(0%, 10%) rotate(180deg); } 75% { transform: translate(-5%, 0%) rotate(270deg); } 100% { transform: translate(0%, 0%) rotate(360deg); } }
+
+        .solar-system-container { 
+            position: relative; width: 100%; height: 600px; display: flex; 
+            justify-content: center; align-items: center; margin-top: 30px; z-index: 5; 
+        }
+        
+        .celestial-node { 
+            position: absolute; z-index: 10; display: flex; flex-direction: column; align-items: center; 
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.5s ease; 
+        }
+        .celestial-circle {
+            border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: white; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.4), inset 0 0 10px rgba(0,0,0,0.3);
+            transition: all 0.3s ease, transform 0.5s ease; 
+            border: 1px solid rgba(255,255,255,0.15); position: relative;
+        }
+        .celestial-circle::before { content: ''; position: absolute; top: 5%; left: 10%; width: 80%; height: 80%; background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 60%); border-radius: 50%; opacity: 0.7; transform: rotate(45deg); }
+        .celestial-circle h3 { font-weight: 700; font-size: 0.9rem; line-height: 1.25; text-align: center; margin-top: 6px; max-width: 90%; text-shadow: 0 1px 2px rgba(0,0,0,0.5); z-index: 2; }
+        .celestial-circle .icon { width: 30px; height: 30px; margin-bottom: 6px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4)); z-index: 2; }
+        .celestial-circle:hover { transform: scale(1.12) rotate(5deg); box-shadow: 0 0 25px currentColor, 0 8px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.4); filter: brightness(1.2); }
+
+        .sun-node { z-index: 20; }
+        .sun-circle {
+            width: 200px; height: 200px; background: radial-gradient(circle, #fef08a, #facc15, #f59e0b, #d97706);
+            box-shadow: 0 0 40px #fcd34d, 0 0 80px #f97316, 0 0 120px #ea580c, inset 0 0 20px rgba(255, 255, 255, 0.3);
+            animation: pulse-sun-gold 5s infinite ease-in-out; border-color: rgba(254, 240, 138, 0.4); color: #78350f;
+        }
+        .sun-circle:hover { transform: scale(1.1); box-shadow: 0 0 50px #fef08a, 0 0 100px #fbbf24, 0 0 150px #f59e0b, inset 0 0 25px rgba(255, 255, 255, 0.4); }
+        .sun-circle h3 { text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5); font-size: 1.1rem; }
+        .sun-circle .icon { width: 45px; height: 45px; margin-bottom: 10px; color: #be185d; }
+        @keyframes pulse-sun-gold { 0%, 100% { box-shadow: 0 0 40px #fcd34d, 0 0 80px #f97316, 0 0 120px #ea580c, inset 0 0 20px rgba(255, 255, 255, 0.3); transform: scale(1); } 50% { box-shadow: 0 0 55px #fef08a, 0 0 110px #fbbf24, 0 0 160px #f59e0b, inset 0 0 30px rgba(255, 255, 255, 0.5); transform: scale(1.04); } }
+
+        .planet-circle { width: 130px; height: 130px; animation: slow-rotate 40s linear infinite var(--rotate-delay, 0s); }
+        @keyframes slow-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* --- Posiciones de Galaxia (Estables) --- */
+        .planet-node[data-line="line-2"] { transform: translate(280px, 0px); --rotate-delay: -5s;}
+        .planet-node[data-line="line-3"] { transform: translate(170px, -230px); --rotate-delay: -10s;}
+        .planet-node[data-line="line-6"] { transform: translate(-170px, -230px); --rotate-delay: -15s;}
+        .planet-node[data-line="line-4"] { transform: translate(-280px, 0px); --rotate-delay: -20s;}
+        .planet-node[data-line="line-7"] { transform: translate(-170px, 230px); --rotate-delay: -25s;}
+        .planet-node[data-line="line-1"] { transform: translate(0px, 280px); --rotate-delay: -30s;}
+        .planet-node[data-line="line-5"] { transform: translate(170px, 230px); --rotate-delay: -35s;}
+
+
+        .line-activities-solar {
+            max-height: 0; overflow: hidden;
+            transition: max-height 0.6s cubic-bezier(0.25, 1, 0.5, 1), padding 0.6s cubic-bezier(0.25, 1, 0.5, 1), margin 0.6s cubic-bezier(0.25, 1, 0.5, 1), transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.4s ease-out, bottom 0s linear 0.6s;
+            background-color: rgba(40, 50, 70, 0.75); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border-radius: 12px; padding: 0 25px; width: 300px; position: absolute; z-index: 5;
+            border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+            opacity: 0; top: 100%; margin-top: 15px; transform-origin: top; transform: scaleY(0.95);
+        }
+        .line-activities-solar.expanded { max-height: 250px; padding: 20px 25px; overflow-y: auto; opacity: 1; transform: scaleY(1); bottom: auto; transition-delay: 0s; }
+        .line-activities-solar.expand-up { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 15px; transform-origin: bottom; }
+        .line-activities-solar.expand-up.expanded { bottom: 100%; }
+
+        .line-activities-solar::-webkit-scrollbar { width: 8px; }
+        .line-activities-solar::-webkit-scrollbar-track { background: transparent; }
+        .line-activities-solar::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.3); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+
+        .line-activities-solar h4 { font-weight: 700; font-size: 1.15rem; margin-bottom: 15px; color: #f3f4f6; text-shadow: 0 1px 3px rgba(0,0,0,0.6); border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 8px; }
+        .line-activities-solar ul { color: #d1d5db; font-size: 0.9rem; list-style: none; padding-left: 0; }
+        .line-activities-solar ul li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); transition: background-color 0.2s ease; position: relative; padding-left: 1.5em; line-height: 1.6; }
+        .line-activities-solar ul li:last-child { border-bottom: none; }
+        .line-activities-solar ul li:hover { background-color: rgba(255, 255, 255, 0.05); }
+        .line-activities-solar ul li::before { content: "•"; color: #c4b5fd; position: absolute; left: 0; top: 8px; font-size: 1.1em; }
+        .line-activities-solar p.objetivo-principal { color: #e5e7eb; font-size: 0.95rem; line-height: 1.7; text-align: center; font-style: italic; }
+
+        .celestial-node.active { z-index: 30; }
+
+        #tab-lineas.is-active .celestial-node:not(.active) {
+            opacity: 0.3;
+        }
+        #tab-lineas.is-active .celestial-node:not(.active) .celestial-circle {
+            transform: scale(0.9);
+        }
+        #tab-lineas.is-active .celestial-node:not(.active) .celestial-circle:hover {
+            transform: scale(0.95);
+            filter: brightness(1.1);
+        }
+
+        /* --- Etiquetas de Línea (Colores de Planetas) --- */
+        .planet-tag-1 { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; } /* Rojo/Salud */
+        .planet-tag-2 { background-color: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; } /* Azul/Familia */
+        .planet-tag-3 { background-color: #fefce8; color: #a16207; border: 1px solid #fef08a; } /* Amarillo/Inclusión */
+        .planet-tag-4 { background-color: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8; } /* Rosa/Social */
+        .planet-tag-5 { background-color: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; } /* Naranja/Apoyo */
+        .planet-tag-6 { background-color: #f5f3ff; color: #7e22ce; border: 1px solid #ddd6fe; } /* Púrpura/Gestión */
+        .planet-tag-7 { background-color: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; } /* Verde/Bienestar */
+
+        /* Colores Planetas */
+        .planet-salud { background: linear-gradient(135deg, #fca5a5, #ef4444); } /* 1 */
+        .planet-familia { background: linear-gradient(135deg, #93c5fd, #3b82f6); } /* 2 */
+        .planet-inclusion { background: linear-gradient(135deg, #fde047, #facc15); } /* 3 */
+        .planet-social { background: linear-gradient(135deg, #f9a8d4, #f472b6); } /* 4 */
+        .planet-apoyo { background: linear-gradient(135deg, #fdba74, #f97316); } /* 5 */
+        .planet-gestion { background: linear-gradient(135deg, #d8b4fe, #c084fc); } /* 6 */
+        .planet-bienestar { background: linear-gradient(135deg, #86efac, #22c55e); } /* 7 */
+
+
+        /* --- Estilos Modal General --- */
+        .modal-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 1000; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal-content {
+            background-color: white; border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            width: 90%; max-height: 90vh;
+            opacity: 0; transform: scale(0.95); transition: all 0.3s ease;
+            overflow: hidden; display: flex; flex-direction: column;
+        }
+        .modal-header {
+            padding: 16px 24px; border-bottom: 1px solid #e5e7eb;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .modal-title { font-size: 1.25rem; font-weight: 600; color: #1f2937; }
+        .modal-close-btn {
+            background: none; border: none; font-size: 1.5rem; color: #9ca3af;
+            cursor: pointer; line-height: 1; padding: 4px; border-radius: 50%;
+        }
+        .modal-close-btn:hover { background-color: #f3f4f6; color: #1f2937; }
+        .modal-body {
+            padding: 24px; overflow-y: auto; background-color: #f9fafb;
+        }
+        .modal-footer {
+            padding: 16px 24px; border-top: 1px solid #e5e7eb;
+            display: flex; justify-content: flex-end; gap: 12px;
+            background-color: #ffffff;
+        }
+        .modal-btn {
+            padding: 8px 16px; font-weight: 600; border-radius: 8px;
+            cursor: pointer; transition: all 0.2s ease;
+        }
+        .modal-btn-primary {
+            background-color: #4f46e5; color: white; border: 1px solid #4f46e5;
+        }
+        .modal-btn-primary:hover { background-color: #4338ca; }
+        .modal-btn-primary:disabled { background-color: #a5b4fc; cursor: not-allowed; }
+        .modal-btn-secondary {
+            background-color: white; color: #374151; border: 1px solid #d1d5db;
+        }
+        .modal-btn-secondary:hover { background-color: #f9fafb; }
+        
+        .modal-backdrop.hidden { display: none; }
+
+        /* --- Estilos Gestor de Métricas --- */
+        /* CAMBIO: Se ajusta la grid para 3 columnas en la edición de métricas */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+        @media (min-width: 1024px) {
+            .metrics-grid {
+                 grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        .metrics-role-column h3 {
+            font-size: 1.1rem; font-weight: 600; color: #111827;
+            border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; margin-bottom: 12px;
+        }
+        .metric-input-group {
+            display: flex; gap: 8px; margin-bottom: 8px;
+        }
+        .metric-input {
+            flex-grow: 1; border: 1px solid #d1d5db; border-radius: 6px;
+            padding: 8px 12px; font-size: 0.9rem;
+        }
+        .metric-input:focus {
+            border-color: #4f46e5; box-shadow: 0 0 0 2px #c7d2fe; outline: none;
+        }
+        .metric-delete-btn {
+            flex-shrink: 0; background-color: #fee2e2; color: #b91c1c;
+            border: none; border-radius: 50%; width: 30px; height: 30px;
+            font-weight: bold; cursor: pointer; transition: all 0.2s ease;
+        }
+        .metric-delete-btn:hover { background-color: #fecaca; color: #991b1b; }
+        .metric-add-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: none; border: 1px dashed #a5b4fc; color: #4f46e5;
+            padding: 6px 12px; border-radius: 6px; margin-top: 12px;
+            font-weight: 500; font-size: 0.9rem; cursor: pointer;
+        }
+        .metric-add-btn:hover { background-color: #eef2ff; border-style: solid; }
+
+        /* --- Estilos Métricas con Identidad (Viñetas de Color) --- */
+        #tab-metricas ul[id^="metric-list-"] {
+            list-style: none; /* Quitar viñeta default */
+            padding-left: 1em; /* Espacio para la viñeta custom */
+        }
+        #tab-metricas ul[id^="metric-list-"] li {
+            position: relative;
+            padding-left: 1.25em; /* Espacio entre viñeta y texto */
+            margin-bottom: 0.5rem; /* similar a space-y-2 */
+        }
+        #tab-metricas ul[id^="metric-list-"] li::before {
+            content: '■'; /* Usar un cuadrado para más impacto */
+            position: absolute;
+            left: 0;
+            top: 2px;
+            font-size: 0.8em;
+            line-height: 1;
+        }
+        /* Asignar colores */
+        #metric-list-operativo li::before { color: #6366f1; } /* Indigo */
+        #metric-list-gestion li::before { color: #a855f7; } /* Purple */
+        #metric-list-compartido li::before { color: #14b8a6; } /* Teal */
+        /* Eliminado: #metric-list-psicologo-clinico li::before */
+
+
+        /* --- NUEVO: Estilos Gestor de Actividades --- */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .form-group-full {
+            grid-column: 1 / -1; /* Ocupa todo el ancho */
+        }
+        .form-label {
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+        .form-input, .form-select {
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 0.9rem;
+            width: 100%;
+        }
+        .form-input:focus, .form-select:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 2px #c7d2fe;
+            outline: none;
+        }
+
+        /* --- NUEVO: Estilo para el botón de editar en la tarjeta --- */
+        .task-edit-btn {
+            background: none;
+            border: none;
+            padding: 2px;
+            border-radius: 50%;
+            color: #9ca3af; /* Gris sutil */
+            cursor: pointer;
+            transition: all 0.2s ease;
+            opacity: 0.5; /* Oculto hasta el hover de la tarjeta */
+        }
+        .task-card:hover .task-edit-btn {
+            opacity: 1; /* Visible en hover */
+        }
+        .task-edit-btn:hover {
+            background-color: #f3f4f6; /* Fondo ligero al pasar el ratón */
+            color: #1f2937;
+        }
+        .task-edit-btn svg {
+            width: 16px;
+            height: 16px;
+            pointer-events: none; /* Asegura que el clic lo reciba el botón */
+        }
+
+
+    </style>
+</head>
+<body class="bg-gray-100 p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
+        <!-- Encabezado --><div class="p-6 bg-gray-800 text-white flex justify-between items-center">
+            <div class="flex-grow">
+                <h3 class="text-sm font-semibold text-indigo-300">Comfamiliar Risaralda - Gestión del Talento Humano</h3>
+                <h1 class="text-3xl font-bold mt-1">Bienestar y Desarrollo Psicosocial</h1>
+                <p class="text-gray-300 mt-2">Herramienta interactiva para la distribución de funciones.</p>
+            </div>
+            <div class="ml-6 flex-shrink-0">
+                <img src="https://nepsa.es/wp-content/uploads/2020/03/logo-trabajo-social.jpg" alt="Logo Trabajo Social" class="h-16 w-auto rounded-lg object-contain" onerror="this.style.display='none'">
+            </div>
+            <div id="export-pdf-button-container" class="ml-4 flex-shrink-0">
+                <button id="export-pdf-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg inline-flex items-center transition duration-150 ease-in-out">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"> <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /> </svg>
+                    Exportar a PDF
+                </button>
+            </div>
+        </div>
+
+        <!-- Pestañas de Navegación --><!-- CORRECCIÓN DE CRISIS: z-10 asegura que las pestañas estén SOBRE el fondo animado --><div class="border-b border-gray-200 relative z-10 bg-white">
+            <nav class="flex px-6 -mb-px">
+                <button class="tab-button active" data-tab="tab-lineas">Visión por Línea</button>
+                <button class="tab-button" data-tab="tab-roles">Distribución por Rol</button>
+                <button class="tab-button" data-tab="tab-metricas">Métricas</button>
+            </nav>
+        </div>
+
+        <!-- Contenido de Pestañas --><div class="p-0"> <!-- Quitamos padding aquí --><!-- PESTAÑA 1: Visión por Línea --><div id="tab-lineas" class="tab-content active">
+                <div class="solar-system-container">
+                    
+                    <div class="celestial-node sun-node" data-line="line-sun">
+                        <div class="celestial-circle sun-circle">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd" /></svg>
+                            <h3>Bienestar Psicosocial</h3>
+                        </div>
+                         <div id="line-sun" class="line-activities-solar">
+                            <h4>Objetivo Central</h4>
+                            <p class="objetivo-principal">
+                                Fomentar un entorno laboral saludable y equilibrado, promoviendo la salud mental positiva, brindando apoyo en contingencias y fortaleciendo el bienestar integral de los colaboradores y sus familias.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="celestial-node planet-node" data-line="line-1">
+                        <div class="celestial-circle planet-circle planet-salud">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"> <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /> </svg>
+                            <h3>Salud Mental</h3>
+                        </div>
+                        <div id="line-1" class="line-activities-solar">
+                            <h4>Salud Mental</h4>
+                            <ul><li>Intervenciones individuales</li><li>Seguimiento incapacidades SM</li><li>Talleres manejo emocional</li><li>Campañas preventivas</li><li>Coordinación psicología</li><li>Terapia Adicciones</li></ul>
+                        </div>
+                    </div>
+                    <div class="celestial-node planet-node" data-line="line-2">
+                        <div class="celestial-circle planet-circle planet-familia">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6-4a1 1 0 001-1v-1a1 1 0 10-2 0v1a1 1 0 001 1zm5 0a1 1 0 001-1v-1a1 1 0 10-2 0v1a1 1 0 001 1z" /></svg>
+                            <h3>Dinámica Familiar</h3>
+                        </div>
+                        <div id="line-2" class="line-activities-solar">
+                            <h4>Dinámica Familiar</h4>
+                            <ul><li>Orientación familiar</li><li>Visitas domiciliarias</li><li>Articulación redes</li><li>Casos VIF</li></ul>
+                        </div>
+                    </div>
+                    <div class="celestial-node planet-node" data-line="line-3">
+                        <div class="celestial-circle planet-circle planet-inclusion">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                            <h3>Inclusión Laboral</h3>
+                        </div>
+                        <div id="line-3" class="line-activities-solar">
+                            <h4>Inclusión Laboral</h4>
+                            <ul><li>Acompañamiento reubicación</li><li>Seguimiento médico</li><li>Seguimiento discapacidad</li><li>Validación teletrabajo</li><li>Sensibilización</li></ul>
+                        </div>
+                    </div>
+                     <div class="celestial-node planet-node" data-line="line-4">
+                        <div class="celestial-circle planet-circle planet-social">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                            <h3>Resp. Social</h3>
+                        </div>
+                        <div id="line-4" class="line-activities-solar">
+                            <h4>Resp. Social</h4>
+                            <ul><li>Comité Humanización</li><li>Campañas institucionales</li><li>Voluntariado</li></ul>
+                        </div>
+                    </div>
+                     <div class="celestial-node planet-node" data-line="line-5">
+                          <div class="celestial-circle planet-circle planet-apoyo">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"> <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /> </svg>
+                            <h3>Apoyo Psicosocial</h3>
+                        </div>
+                        <div id="line-5" class="line-activities-solar">
+                            <h4>Apoyo Psicosocial</h4>
+                            <ul><li>Acompañamiento duelo</li><li>Visitas incapacidades</li><li>Casos críticos</li></ul>
+                        </div>
+                    </div>
+                    <div class="celestial-node planet-node" data-line="line-6">
+                        <div class="celestial-circle planet-circle planet-gestion">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                            <h3>Gestión Info</h3>
+                        </div>
+                        <div id="line-6" class="line-activities-solar">
+                            <h4>Gestión Información</h4>
+                            <ul><li>Registros e informes</li><li>Indicadores</li><li>Sistematización</li></ul>
+                        </div>
+                    </div>
+                    <div class="celestial-node planet-node" data-line="line-7">
+                        <div class="celestial-circle planet-circle planet-bienestar">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4M7 17h-4M14 3v4M13 5h4M14 17v4M13 17h4M10 3v1.3c0 .3 0 .4.1.5.1.1.2.1.5.2l1.2.3c.3.1.4.1.5.2.1.1.1.2.2.5L13.3 8M10 21v-1.3c0-.3 0-.4-.1-.5-.1-.1-.2-.1-.5-.2l-1.2-.3c-.3-.1-.4-.1-.5-.2-.1-.1-.1-.2-.2-.5L6.7 16M3 10h1.3c.3 0 .4 0 .5.1.1.1.1.2.2.5l.3 1.2c.1.3.1.4.2.5.1.1.2.1.5.2H8M21 10h-1.3c-.3 0-.4 0-.5-.1-.1-.1-.1-.2-.2-.5l-.3-1.2c-.1-.3-.1-.4-.2-.5-.1-.1-.2-.1-.5-.2H16" />
+                            </svg>
+                            <h3>Bienestar Social</h3>
+                        </div>
+                        <div id="line-7" class="line-activities-solar">
+                            <h4>Bienestar Social Laboral</h4>
+                            <p class="objetivo-principal" style="font-size: 0.9rem; text-align: left; font-style: normal; margin-bottom: 12px;">Fortalecer el bienestar, promoviendo un entorno saludable, relaciones positivas y equilibrio vida-trabajo.</p>
+                            <ul>
+                                <li>Apoyo estrategias de clima</li>
+                                <li>Flexibilidad y conciliación</li>
+                                <li>Actividades de integración</li>
+                                <li>Participación en eventos</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: Distribución por Rol (3 Columnas) --><div id="tab-roles" class="tab-content bg-gray-100 p-4 md:p-8">
+                 
+                 <div class="flex justify-between items-center mb-6">
+                    <p class="text-gray-600 text-left">Arrastra las fichas para asignar. Haz clic en el lápiz ✎ para editar.</p>
+                    <button id="add-task-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-5 rounded-lg inline-flex items-center transition duration-150 ease-in-out">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                         </svg>
+                         Crear Actividad
+                     </button>
+                 </div>
+
+                 <!-- CAMBIO: Nuevo orden de 3 columnas (Operativo | Compartido | Gestión) -->
+                 <div id="roles-grid-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    
+                    <!-- Columna 1: Operativo/Campo (Natalia y Alejandro) -->
+                    <div>
+                        <h2 class="text-lg font-semibold text-indigo-700 text-center mb-4">Rol Operativo/Campo (Natalia y Alejandro)</h2>
+                        <div id="col-operativo" class="drop-zone bg-white shadow-inner rounded-lg p-4 min-h-[300px]">
+                            <!-- Tarjetas se generan con JS -->
+                        </div>
+                    </div>
+                    
+                    <!-- Columna 2: Compartido (MOVIMIENTO AL CENTRO) -->
+                    <div>
+                        <h2 class="text-lg font-semibold text-teal-700 text-center mb-4">Funciones Compartidas (T.S.)</h2>
+                        <div id="col-compartido" class="drop-zone bg-white shadow-inner rounded-lg p-4 min-h-[300px]">
+                            <!-- Tarjetas se generan con JS -->
+                        </div>
+                    </div>
+
+                    <!-- Columna 3: Gestión/Sede (Jimena) -->
+                    <div>
+                        <h2 class="text-lg font-semibold text-purple-700 text-center mb-4">Rol Gestión/Sede (Jimena)</h2>
+                        <div id="col-gestion" class="drop-zone bg-white shadow-inner rounded-lg p-4 min-h-[300px]">
+                            <!-- Tarjetas se generan con JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 3: Métricas --><div id="tab-metricas" class="tab-content bg-gray-100 p-4 md:p-8">
+                 <p class="text-gray-600 mb-6 text-center">Métricas clave para cada rol y función compartida. Haz clic en "Gestionar Métricas" para editarlas.</p>
+                 
+                 <div class="flex justify-center mb-6">
+                     <button id="manage-metrics-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-5 rounded-lg inline-flex items-center transition duration-150 ease-in-out">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                         </svg>
+                         Gestionar Métricas
+                     </button>
+                 </div>
+
+                 <!-- CAMBIO: Nuevo orden de métricas (Operativo | Compartido | Gestión) -->
+                 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                      
+                    <div class="bg-indigo-50 border-l-4 border-indigo-500 p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-indigo-800 mb-3">Métricas: Rol Operativo/Campo (Natalia y Alejandro)</h3>
+                        <ul id="metric-list-operativo" class="text-indigo-700">
+                            <!-- Se poblará con JS --></ul>
+                    </div>
+                    
+                    <div class="bg-teal-50 border-l-4 border-teal-500 p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-teal-800 mb-3">Métricas: Funciones Compartidas</h3>
+                        <ul id="metric-list-compartido" class="text-teal-700">
+                            <!-- Se poblará con JS --></ul>
+                    </div>
+
+                    <div class="bg-purple-50 border-l-4 border-purple-500 p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-purple-800 mb-3">Métricas: Rol Gestión/Sede (Jimena)</h3>
+                        <ul id="metric-list-gestion" class="text-purple-700">
+                            <!-- Se poblará con JS --></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- --- Modal de Error Genérico --- --><div id="error-modal" class="modal-backdrop hidden" style="opacity: 0;">
+        <div class="modal-content" style="opacity: 0; transform: scale(0.95); max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title" style="color: #b91c1c;">Ha Ocurrido un Error</h3>
+                <button id="error-modal-close" class="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="error-modal-message" class="text-gray-700">Algo salió mal. Por favor, intente de nuevo.</p>
+            </div>
+            <div class="modal-footer">
+                <button id="error-modal-ok" class="modal-btn modal-btn-primary" style="background-color: #dc2626;">Entendido</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- --- Modal Gestor de Métricas --- --><div id="metrics-modal" class="modal-backdrop hidden" style="opacity: 0;">
+        <div id="metrics-modal-content" class="modal-content" style="opacity: 0; transform: scale(0.95); max-width: 1200px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Gestionar Métricas</h3>
+                <button id="metrics-modal-close" class="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- CAMBIO: Grid ajustada a 3 columnas para el nuevo equipo -->
+                <div class="metrics-grid">
+                    <div class="metrics-role-column">
+                        <h3 class="text-indigo-700">Operativo/Campo (Natalia y Alejandro)</h3>
+                        <div id="metrics-form-operativo"></div>
+                        <button class="metric-add-btn" data-role="operativo">
+                            <span>+</span> Añadir Métrica
+                        </button>
+                    </div>
+                    <div class="metrics-role-column">
+                        <h3 class="text-teal-700">Funciones Compartidas</h3>
+                        <div id="metrics-form-compartido"></div>
+                        <button class="metric-add-btn" data-role="compartido">
+                            <span>+</span> Añadir Métrica
+                        </button>
+                    </div>
+                    <div class="metrics-role-column">
+                        <h3 class="text-purple-700">Gestión/Sede (Jimena)</h3>
+                        <div id="metrics-form-gestion"></div>
+                        <button class="metric-add-btn" data-role="gestion">
+                            <span>+</span> Añadir Métrica
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="metrics-modal-cancel" class="modal-btn modal-btn-secondary">Cancelar</button>
+                <button id="metrics-modal-save" class="modal-btn modal-btn-primary">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- --- Modal Gestor de Actividades --- --><div id="task-modal" class="modal-backdrop hidden" style="opacity: 0;">
+        <div id="task-modal-content" class="modal-content" style="opacity: 0; transform: scale(0.95); max-width: 600px;">
+            <div class="modal-header">
+                <h3 id="task-modal-title" class="modal-title">Crear Nueva Actividad</h3>
+                <button id="task-modal-close" class="modal-close-btn">&times;</button>
+            </div>
+            <form id="task-form">
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="form-group form-group-full">
+                            <label for="task-title" class="form-label">Título de la Actividad</label>
+                            <input type="text" id="task-title" class="form-input" required placeholder="Ej: Taller de manejo de duelo">
+                        </div>
+                        <div class="form-group">
+                            <label for="task-type" class="form-label">Tipo de Tarea</label>
+                            <select id="task-type" class="form-select" required>
+                                <option value="">Seleccione un tipo...</option>
+                                <option value="Visitas">Visitas (Cian)</option>
+                                <option value="Inclusión">Inclusión (Rosa)</option>
+                                <option value="Humanización">Humanización (Naranja)</option>
+                                <option value="Bienestar">Bienestar (Amarillo)</option>
+                                <option value="Intervención">Intervención (Púrpura)</option>
+                                <option value="Gestión">Gestión (Lima)</option>
+                                <option value="Soporte">Soporte (Gris)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="task-line" class="form-label">Línea Estratégica (Planeta)</label>
+                            <select id="task-line" class="form-select" required>
+                                <option value="">Seleccione una línea...</option>
+                                <option value="1">Línea 1: Salud Mental</option>
+                                <option value="2">Línea 2: Dinámica Familiar</option>
+                                <option value="3">Línea 3: Inclusión Laboral</option>
+                                <option value="4">Línea 4: Resp. Social</option>
+                                <option value="5">Línea 5: Apoyo Psicosocial</option>
+                                <option value="6">Línea 6: Gestión Info</option>
+                                <option value="7">Línea 7: Bienestar Social</option>
+                            </select>
+                        </div>
+                        <div class="form-group form-group-full">
+                            <label for="task-column" class="form-label">Asignar a Rol Inicial</label>
+                            <select id="task-column" class="form-select" required>
+                                <option value="">Seleccione un rol...</option>
+                                <option value="col-operativo">Operativo/Campo (Natalia y Alejandro)</option>
+                                <option value="col-gestion">Gestión/Sede (Jimena)</option>
+                                <option value="col-compartido">Compartido (T.S.)</option>
+                                <!-- Eliminada la opción de Psicólogo Clínico -->
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="task-modal-cancel" type="button" class="modal-btn modal-btn-secondary">Cancelar</button>
+                    <button id="task-modal-save" type="submit" class="modal-btn modal-btn-primary">Crear Actividad</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            // --- MÓDULO 0: MODAL DE ERROR (GLOBAL) ---
+            const errorModal = document.getElementById('error-modal');
+            const errorModalClose = document.getElementById('error-modal-close');
+            const errorModalOk = document.getElementById('error-modal-ok');
+            const errorModalMessage = document.getElementById('error-modal-message');
+
+            const showModal = (message) => {
+                if (errorModal && errorModalMessage) {
+                    errorModalMessage.innerText = message || "Ocurrió un error inesperado.";
+                    errorModal.classList.remove('hidden');
+                    requestAnimationFrame(() => { errorModal.style.opacity = '1'; });
+                    requestAnimationFrame(() => { errorModal.querySelector('.modal-content').style.opacity = '1'; });
+                    requestAnimationFrame(() => { errorModal.querySelector('.modal-content').style.transform = 'scale(1)'; });
+                }
+            };
+            const closeModal = () => {
+                if (errorModal) {
+                    errorModal.querySelector('.modal-content').style.opacity = '0';
+                    errorModal.querySelector('.modal-content').style.transform = 'scale(0.95)';
+                    errorModal.style.opacity = '0';
+                    setTimeout(() => { errorModal.classList.add('hidden'); }, 300);
+                }
+            };
+            if(errorModalClose) errorModalClose.addEventListener('click', closeModal);
+            if(errorModalOk) errorModalOk.addEventListener('click', closeModal);
+            if(errorModal) errorModal.addEventListener('click', (e) => {
+                if (e.target === errorModal) closeModal();
+            });
+            window.showModal = showModal; // Exponer globalmente
+
+            // --- PRIORIDAD 1: LÓGICA DE PESTAÑAS (AISLADA) ---
+            try {
+                const tabButtons = document.querySelectorAll('.tab-button');
+                const tabContents = document.querySelectorAll('.tab-content');
+                const exportButtonContainer = document.getElementById('export-pdf-button-container');
+
+                const switchTab = (targetTabId) => {
+                    tabContents.forEach(content => content.classList.remove('active'));
+                    tabButtons.forEach(button => button.classList.remove('active'));
+
+                    const targetContent = document.getElementById(targetTabId);
+                    const targetButton = document.querySelector(`.tab-button[data-tab="${targetTabId}"]`);
+
+                    if (targetContent) targetContent.classList.add('active');
+                    if (targetButton) targetButton.classList.add('active');
+                    
+                    if (exportButtonContainer) {
+                        exportButtonContainer.style.display = (targetTabId === 'tab-roles') ? 'block' : 'none';
+                    }
+                };
+
+                tabButtons.forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        const tabId = event.currentTarget.getAttribute('data-tab');
+                        if (tabId) {
+                           switchTab(tabId);
+                        } else {
+                           console.error('El botón no tiene atributo data-tab:', event.currentTarget);
+                        }
+                    });
+                });
+
+                const initialActiveButton = document.querySelector('.tab-button.active');
+                let initialTabId = 'tab-lineas'; // Default
+                if (initialActiveButton) {
+                    initialTabId = initialActiveButton.getAttribute('data-tab') || 'tab-lineas';
+                }
+                switchTab(initialTabId); // Activar estado inicial
+
+            } catch (e) {
+                console.error("Error Crítico al iniciar Pestañas:", e);
+                if(window.showModal) window.showModal("Error Crítico que impide la navegación. Revise la consola.");
+            }
+
+            // --- LÓGICA DE VERIFICACIÓN DE PDF (AISLADA) ---
+            try {
+                const jsPDFLoaded = typeof window.jspdf?.jsPDF !== 'undefined';
+                const html2canvasLoaded = typeof window.html2canvas !== 'undefined';
+                const exportButton = document.getElementById('export-pdf-button');
+                if (exportButton && (!jsPDFLoaded || !html2canvasLoaded)) {
+                   exportButton.disabled = true; 
+                   exportButton.title = "Error: Librería PDF o de captura no cargada.";
+                   exportButton.style.opacity = '0.5'; exportButton.style.cursor = 'not-allowed';
+                   console.warn("PDF/Canvas libraries not loaded. PDF export disabled.");
+                }
+            } catch (e) {
+                console.error("Error al verificar librerías PDF:", e);
+            }
+
+            // --- LÓGICA DE VISIÓN POR LÍNEA (AISLADA) ---
+            try {
+                const solarSystemNodes = document.querySelectorAll('.celestial-node');
+                const allActivityLists = document.querySelectorAll('.line-activities-solar');
+                const solarSystemContainer = document.querySelector('.solar-system-container');
+                const tabLineas = document.getElementById('tab-lineas');
+
+                const closeAllPlanets = () => {
+                    allActivityLists.forEach(list => {
+                        list.classList.remove('expanded', 'expand-up');
+                    });
+                    solarSystemNodes.forEach(n => { n.classList.remove('active'); });
+                    if (tabLineas) tabLineas.classList.remove('is-active');
+                };
+
+                solarSystemNodes.forEach(node => {
+                   const circle = node.querySelector('.celestial-circle');
+                   const activities = node.querySelector('.line-activities-solar');
+
+                   if(circle && activities && solarSystemContainer && tabLineas) {
+                        circle.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const isExpanded = activities.classList.contains('expanded');
+                            
+                            closeAllPlanets(); // Primero cerrar todo
+
+                            if (isExpanded) { return; } // Si estaba expandido, solo cerrar
+
+                            const nodeRect = node.getBoundingClientRect();
+                            const containerRect = solarSystemContainer.getBoundingClientRect();
+                            const containerCenterY = containerRect.top + containerRect.height / 2;
+                            const nodeCenterY = nodeRect.top + nodeRect.height / 2;
+
+                            if (nodeCenterY < containerCenterY) {
+                                activities.classList.remove('expand-up');
+                            } else {
+                                activities.classList.add('expand-up');
+                            }
+
+                            tabLineas.classList.add('is-active');
+                            requestAnimationFrame(() => {
+                               activities.classList.add('expanded');
+                               node.classList.add('active');
+                            });
+                       });
+                   }
+                });
+
+                if (tabLineas) {
+                    tabLineas.addEventListener('click', (e) => {
+                        if (!e.target.closest('.celestial-node')) {
+                            closeAllPlanets();
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error("Error al iniciar Sistema Solar:", e);
+            }
+
+
+            // --- LÓGICA DE EXPORTACIÓN A PDF (AISLADA) ---
+            try {
+                const exportButton = document.getElementById('export-pdf-button');
+                if (exportButton) {
+                    exportButton.addEventListener('click', () => {
+                        // Carga segura de librerías
+                        if (typeof window.jspdf?.jsPDF === 'undefined' || typeof window.html2canvas === 'undefined') {
+                            showModal("Error: Las librerías de exportación PDF no están cargadas.");
+                            return;
+                        }
+                        const { jsPDF } = window.jspdf;
+                        
+                        const rolesGrid = document.getElementById('roles-grid-container');
+                        if (!rolesGrid) { showModal("Error: No se encontró el contenedor de roles."); return; }
+
+                        exportButton.disabled = true; exportButton.innerText = 'Generando PDF...';
+                        
+                        window.html2canvas(rolesGrid, { scale: 2, useCORS: true, backgroundColor: '#f3f4f6' })
+                            .then(canvas => {
+                                const imgData = canvas.toDataURL('image/png');
+                                const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+                                const pdfWidth = pdf.internal.pageSize.getWidth();
+                                const pdfHeight = pdf.internal.pageSize.getHeight();
+                                const margin = 10;
+                                const imgProps = pdf.getImageProperties(imgData);
+                                
+                                const availableWidth = pdfWidth - 2 * margin;
+                                const availableHeight = pdfHeight - 2 * margin - 20;
+                                const imgRatio = imgProps.width / imgProps.height;
+                                
+                                let imgWidth = availableWidth;
+                                let imgHeight = imgWidth / imgRatio;
+                                
+                                if (imgHeight > availableHeight) {
+                                    imgHeight = availableHeight;
+                                    imgWidth = imgHeight * imgRatio;
+                                }
+                                
+                                const x = (pdfWidth - imgWidth) / 2;
+                                let y = margin + 15;
+                                
+                                pdf.setFontSize(16);
+                                pdf.setFont(undefined, 'bold');
+                                pdf.text('Distribución Aprobada de Roles', pdfWidth / 2, margin + 5, { align: 'center' });
+                                pdf.setFont(undefined, 'normal');
+                                
+                                pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
+                                pdf.save('distribucion_roles_visual.pdf');
+                            })
+                            .catch(error => {
+                                console.error("Error html2canvas:", error);
+                                showModal("Error al generar imagen.");
+                            })
+                            .finally(() => {
+                                exportButton.disabled = false;
+                                exportButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>Exportar a PDF`;
+                            });
+                    });
+                }
+            } catch (e) {
+                console.error("Error al iniciar la función PDF:", e);
+                if(window.showModal) window.showModal("Error al iniciar la función PDF.");
+            }
+
+            // --- LÓGICA DE FIREBASE Y MÓDULOS DE DATOS ---
+            
+            function startFirebaseLogic() {
+                // --- SDKs de Firebase (importados desde window) ---
+                const {
+                    initializeApp, getAuth, signInAnonymously, onAuthStateChanged, 
+                    setLogLevel, getFirestore, doc, getDoc, setDoc, onSnapshot,
+                    collection, addDoc, getDocs
+                } = window.firebaseSDK || {};
+
+                if (!initializeApp) {
+                    console.error("SDK de Firebase no se cargó correctamente. La persistencia de datos fallará.");
+                    showModal("Error Crítico: No se pudo cargar la librería de Firebase. Los cambios no se guardarán.");
+                    return; // Detener si el SDK no está
+                }
+                
+                // --- Bloque principal de Firebase ---
+                try {
+                    // --- Variables Globales de Firebase ---
+                    let db, auth, userId, appId;
+                    let taskDistributionDocRef, metricsDocRef, tasksCollectionRef;
+                    let draggedCard = null; // Mover drag-state aquí
+                    
+                    // --- Mapeo de IDs de Rol (Para Fusión/Migración) ---
+                    const roleIdMap = {
+                        'col-psicologo-clinico': 'col-operativo', // Fusionar al Operativo/Campo
+                        'psicologo-clinico': 'operativo' // Fusionar en Métricas
+                    };
+
+
+                    // --- 1. Configuración de Firebase ---
+                    const firebaseConfig = {
+                      apiKey: "AIzaSyDcW5mV50UpIC6ZbQvTrBQnf-tEtLfQPK4",
+                      authDomain: "cambio-rol.firebaseapp.com",
+                      projectId: "cambio-rol",
+                      storageBucket: "cambio-rol.firebasestorage.app",
+                      messagingSenderId: "716209812241",
+                      appId: "1:716209812241:web:0b638b274e3a64497592b0",
+                      measurementId: "G-V9D15QL3QN"
+                    };
+
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    setLogLevel('debug'); 
+                    appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                    // --- 2. DEFINICIÓN: GESTOR DE ACTIVIDADES (TAREAS) ---
+                    
+                    // Las tareas iniciales reflejan la fusión
+                    const defaultTasks = [
+                        { id: "op1", title: "Visitas domiciliarias (Salud, Familia, Duelo)", type: "Visitas", line: "5", line2: "2", initialColumn: "col-operativo" },
+                        { id: "op2", title: "Visitas para validación de teletrabajo", type: "Visitas", line: "3", initialColumn: "col-operativo" },
+                        { id: "op3", title: "Visitas de seguimiento a incapacidades > 180 días", type: "Visitas", line: "5", initialColumn: "col-operativo" },
+                        { id: "op4", title: "Visitas de SST y dificultades laborales", type: "Visitas", line: "7", initialColumn: "col-operativo" },
+                        { id: "op5", title: "Acompañamiento en reubicación laboral", type: "Inclusión", line: "3", initialColumn: "col-operativo" },
+                        { id: "op6", title: "Participación en Comité de Humanización", type: "Humanización", line: "4", initialColumn: "col-operativo" },
+                        { id: "op7", title: "Fortalecer el bienestar laboral (Clima, Flexibilidad)", type: "Bienestar", line: "7", initialColumn: "col-operativo" },
+                        { id: "g2", title: "Seguimiento a casos especiales (Remoto)", type: "Intervención", line: "1", line2: "5", initialColumn: "col-gestion" },
+                        { id: "g3", title: "Remisiones a psicología", type: "Intervención", line: "1", initialColumn: "col-gestion" },
+                        { id: "g4", title: "Elaboración de registros e informes de casos", type: "Gestión", line: "6", initialColumn: "col-gestion" },
+                        { id: "g5", title: "Elaboración de informe trimestral e indicadores", type: "Gestión", line: "6", initialColumn: "col-gestion" },
+                        // Tareas del Psicólogo Clínico movidas al Operativo
+                        { id: "g1", title: "Atención y seguimiento incapacidades Salud Mental", type: "Intervención", line: "1", initialColumn: "col-operativo" },
+                        { id: "g6", title: "Talleres de crecimiento personal (Virtual/Sede)", type: "Intervención", line: "1", initialColumn: "col-operativo" },
+                        { id: "g7", title: "Terapia en adicciones (Virtual/Sede)", type: "Intervención", line: "1", initialColumn: "col-operativo" },
+                        { id: "c1", title: "Orientación e intervención al colaborador y familia", type: "Intervención", line: "1", line2: "2", initialColumn: "col-operativo" },
+                        { id: "c2", title: "Talleres institucionales de formación (Rotativo)", type: "Bienestar", line: "7", initialColumn: "col-compartido" },
+                        { id: "c3", title: "Apoyo a campañas masivas de bienestar e inclusión", type: "Bienestar", line: "7", line2: "3", initialColumn: "col-compartido" },
+                        { id: "c4", title: "Reemplazo temporal por vacaciones/incapacidades", type: "Soporte", line: "6", initialColumn: "col-compartido" }
+                    ];
+
+                    const taskTypeClasses = {
+                        "Visitas": "bg-cyan-100 text-cyan-800",
+                        "Inclusión": "bg-pink-100 text-pink-800",
+                        "Humanización": "bg-orange-100 text-orange-800",
+                        "Bienestar": "bg-yellow-100 text-yellow-800",
+                        "Intervención": "bg-purple-100 text-purple-800",
+                        "Gestión": "bg-lime-100 text-lime-800",
+                        "Soporte": "bg-gray-100 text-gray-800"
+                    };
+
+                    const lineTagClasses = {
+                        "1": { text: "Línea 1: S. Mental", class: "planet-tag-1" },
+                        "2": { text: "Línea 2: Familia", class: "planet-tag-2" },
+                        "3": { text: "Línea 3: Inclusión", class: "planet-tag-3" },
+                        "4": { text: "Línea 4: R. Social", class: "planet-tag-4" },
+                        "5": { text: "Línea 5: Apoyo", class: "planet-tag-5" },
+                        "6": { text: "Línea 6: Gestión", class: "planet-tag-6" },
+                        "7": { text: "Línea 7: Bienestar", class: "planet-tag-7" }
+                    };
+
+                    // --- Renderiza UNA tarjeta y la hace arrastrable ---
+                    function renderTaskCard(task) {
+                        const cardId = task.id;
+                        if (!cardId) {
+                            console.error("Se intentó renderizar una tarjeta sin ID:", task);
+                            return null;
+                        }
+
+                        // Buscar si la tarjeta ya existe
+                        let card = document.querySelector(`.task-card[data-id="${cardId}"]`);
+                        
+                        // Si no existe, crearla
+                        if (!card) {
+                            card = document.createElement('div');
+                            card.className = 'task-card';
+                            card.draggable = true;
+                            card.dataset.id = cardId;
+                            
+                            // Adjuntar listeners de drag & drop (CON BLINDAJE)
+                            card.addEventListener('dragstart', (e) => {
+                                try {
+                                    draggedCard = e.target;
+                                    setTimeout(() => { if (e.target && e.target.classList) e.target.classList.add('dragging')}, 0);
+                                } catch (err) { console.error("Error en dragstart:", err); }
+                            });
+                            
+                            card.addEventListener('dragend', (e) => {
+                                try {
+                                    if (e.target && e.target.classList && e.target.classList.contains('dragging')) { 
+                                        e.target.classList.remove('dragging'); 
+                                    }
+                                    draggedCard = null;
+                                    document.querySelectorAll('.drop-zone').forEach(zone => {
+                                        if (zone && zone.classList) { 
+                                            zone.classList.remove('drag-over'); 
+                                        }
+                                    });
+                                } catch (err) { console.error("Error en dragend:", err); }
+                            });
+                        }
+
+                        // --- Actualizar Contenido (para Creación y Edición) ---
+                        const taskData = task.data;
+                        const typeClass = taskTypeClasses[taskData.type] || "bg-gray-100 text-gray-800";
+                        const lineInfo = lineTagClasses[taskData.line];
+                        const lineInfo2 = taskData.line2 ? lineTagClasses[taskData.line2] : null;
+
+                        let lineTagsHTML = '';
+                        if (lineInfo) {
+                            lineTagsHTML += `<span class="card-tag ${lineInfo.class}">${lineInfo.text}</span>`;
+                        }
+                        if (lineInfo2) {
+                            lineTagsHTML += `<span class="card-tag ${lineInfo2.class}">${lineInfo2.text}</span>`;
+                        }
+
+                        card.innerHTML = `
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="card-tag ${typeClass}">${taskData.type}</span>
+                                <button class="task-edit-btn" data-id="${cardId}" title="Editar Actividad">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <p class="card-title">${taskData.title}</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                ${lineTagsHTML}
+                            </div>
+                        `;
+
+                        return card;
+                    }
+
+                    // --- Carga las tareas y las distribuye ---
+                    async function loadAndDistributeTasks(distributionRef, tasksRef) {
+                        if (!distributionRef || !tasksRef) return;
+                        
+                        // --- Cache local de tareas para renderizar ---
+                        let tasksCache = {};
+
+                        // 1. Escuchar la colección de TAREAS
+                        onSnapshot(tasksRef, async (tasksSnapshot) => {
+                            console.log("Detectado cambio en colección de tareas...");
+                            if (tasksSnapshot.empty) {
+                                // --- Migración (Seeding) ---
+                                console.log("Colección de tareas vacía. Migrando datos iniciales...");
+                                for (const taskData of defaultTasks) {
+                                    const { id, ...dataToSave } = taskData;
+                                    await setDoc(doc(db, tasksRef.path, id), dataToSave); 
+                                    tasksCache[id] = renderTaskCard({ id: id, data: dataToSave });
+                                }
+                                console.log("Migración completada.");
+                                // Disparar la distribución inicial
+                                const distDoc = await getDoc(distributionRef);
+                                distributeTasks(distDoc.data() || {}, tasksCache);
+                            } else {
+                                // Actualizar el cache de tareas
+                                tasksSnapshot.forEach(doc => {
+                                    tasksCache[doc.id] = renderTaskCard({ id: doc.id, data: doc.data() });
+                                });
+                                // Disparar la distribución (esto es clave para ediciones)
+                                const distDoc = await getDoc(distributionRef);
+                                distributeTasks(distDoc.data() || {}, tasksCache);
+                            }
+                        }, (error) => {
+                            console.error("Error al escuchar colección de tareas:", error);
+                            showModal("Error crítico al cargar las actividades.");
+                        });
+
+                        // 2. Escuchar la DISTRIBUCIÓN
+                        onSnapshot(distributionRef, (docSnap) => {
+                            console.log("Detectado cambio en distribución...");
+                            let distribution = {};
+                            if (docSnap.exists()) {
+                                distribution = docSnap.data();
+                            } else {
+                                // Crear distribución inicial si no existe
+                                console.log("No se encontró distribución. Creando desde datos iniciales...");
+                                defaultTasks.forEach(task => {
+                                    distribution[task.id] = task.initialColumn;
+                                });
+                                setDoc(distributionRef, distribution, { merge: true }); // Guardar
+                            }
+                            // Renderizar con el cache actual
+                            distributeTasks(distribution, tasksCache);
+                        }, (error) => {
+                            console.error("Error al escuchar distribución:", error);
+                            showModal("Error de Conexión: No se pueden sincronizar las tareas.");
+                        });
+                    }
+
+                    // --- Función Pura de Renderizado/Distribución ---
+                    function distributeTasks(distribution, tasksCache) {
+                        if (!distribution || !tasksCache) return;
+                        
+                        // Limpiar zonas para evitar duplicados por si acaso (aunque renderTaskCard ya lo hace)
+                        // document.querySelectorAll('.drop-zone').forEach(zone => zone.innerHTML = '');
+
+                        for (const cardId in tasksCache) {
+                            const card = tasksCache[cardId];
+                            let columnId = distribution[cardId];
+                            
+                            // --- LÓGICA DE MIGRACIÓN DE COLUMNA ---
+                            if (roleIdMap[columnId]) {
+                                columnId = roleIdMap[columnId]; // Redireccionar col-psicologo-clinico a col-operativo
+                                // Opcional: Persistir el cambio en Firestore para limpiar la BD
+                                setDoc(taskDistributionDocRef, { [cardId]: columnId }, { merge: true });
+                            }
+
+                            const column = document.getElementById(columnId);
+
+                            if (card && column) {
+                                if (!column.contains(card)) {
+                                    column.appendChild(card);
+                                }
+                            } else if (card) {
+                                // Si no tiene columna o la columna no existe, asignar a la columna Operativa
+                                const defaultCol = document.getElementById('col-operativo');
+                                if (defaultCol && !defaultCol.contains(card)) {
+                                    defaultCol.appendChild(card);
+                                }
+                            }
+                        }
+                    }
+
+                    // --- Inicializa los listeners de las Zonas de Drop ---
+                    function initializeDropZones(docRef) {
+                        const dropZones = document.querySelectorAll('.drop-zone');
+
+                        dropZones.forEach(zone => {
+                            zone.addEventListener('dragenter', (e) => {
+                                try {
+                                    e.preventDefault();
+                                    if (draggedCard && e.currentTarget && e.currentTarget.classList) { 
+                                        e.currentTarget.classList.add('drag-over'); 
+                                    }
+                                } catch (err) { console.error("Error en dragenter:", err); }
+                            });
+
+                            zone.addEventListener('dragover', (e) => {
+                                try {
+                                    e.preventDefault(); 
+                                } catch (err) { console.error("Error en dragover:", err); }
+                            });
+
+                            zone.addEventListener('dragleave', (e) => {
+                                try {
+                                    e.preventDefault();
+                                    const currentTarget = e.currentTarget;
+                                    const relatedTarget = e.relatedTarget;
+                                    if (currentTarget && currentTarget.classList) {
+                                        if (relatedTarget && currentTarget.contains(relatedTarget)) {
+                                            return;
+                                        }
+                                        currentTarget.classList.remove('drag-over');
+                                    }
+                                } catch (err) { console.error("Error en dragleave:", err); }
+                            });
+                            
+                            zone.addEventListener('drop', async (e) => {
+                                try {
+                                    e.preventDefault();
+                                    if (draggedCard && e.currentTarget && e.currentTarget.contains(draggedCard) === false) { 
+                                        e.currentTarget.appendChild(draggedCard); 
+                                        
+                                        const cardId = draggedCard.dataset.id;
+                                        const columnId = e.currentTarget.id;
+
+                                        if (cardId && columnId && docRef) {
+                                            try {
+                                                await setDoc(docRef, { [cardId]: columnId }, { merge: true });
+                                                console.log(`Estado guardado: ${cardId} -> ${columnId}`);
+                                            } catch (error) {
+                                                console.error("Error al guardar estado:", error);
+                                                showModal("Error al guardar el cambio. Revise la consola.");
+                                            }
+                                        }
+                                    }
+                                    if (e.currentTarget && e.currentTarget.classList) {
+                                        e.currentTarget.classList.remove('drag-over');
+                                    }
+                                } catch (err) {
+                                    console.error("Error en drop:", err);
+                                    if(window.showModal) window.showModal("Error crítico al soltar la tarjeta. Revise la consola.");
+                                }
+                            });
+                        });
+                    }
+
+                    // --- Inicializa el Modal de Creación/Edición de Tareas ---
+                    function initializeTaskManager(tasksRef, distributionRef) {
+                        const addTaskBtn = document.getElementById('add-task-btn');
+                        const modal = document.getElementById('task-modal');
+                        const form = document.getElementById('task-form');
+                        const closeModalBtn = document.getElementById('task-modal-close');
+                        const cancelModalBtn = document.getElementById('task-modal-cancel');
+                        const saveModalBtn = document.getElementById('task-modal-save');
+                        const modalTitle = document.getElementById('task-modal-title');
+                        const taskColumnSelect = document.getElementById('task-column');
+                        const gridContainer = document.getElementById('roles-grid-container');
+
+                        let currentEditingTaskId = null; // Estado para rastrear la edición
+
+                        const openTaskModal = (isEditing = false) => {
+                            if (modal) {
+                                if (!isEditing) {
+                                    form.reset();
+                                    currentEditingTaskId = null;
+                                    modalTitle.innerText = "Crear Nueva Actividad";
+                                    saveModalBtn.innerText = "Crear Actividad";
+                                } else {
+                                    modalTitle.innerText = "Editar Actividad";
+                                    saveModalBtn.innerText = "Guardar Cambios";
+                                }
+
+                                modal.classList.remove('hidden');
+                                requestAnimationFrame(() => {
+                                    modal.style.opacity = '1';
+                                    modal.querySelector('#task-modal-content').style.opacity = '1';
+                                    modal.querySelector('#task-modal-content').style.transform = 'scale(1)';
+                                });
+                            }
+                        };
+                        const closeTaskModal = () => {
+                            if (modal) {
+                                modal.querySelector('#task-modal-content').style.opacity = '0';
+                                modal.querySelector('#task-modal-content').style.transform = 'scale(0.95)';
+                                modal.style.opacity = '0';
+                                setTimeout(() => { 
+                                    modal.classList.add('hidden'); 
+                                    currentEditingTaskId = null;
+                                    modalTitle.innerText = "Crear Nueva Actividad";
+                                    saveModalBtn.innerText = "Crear Actividad";
+                                    form.reset();
+                                }, 300);
+                            }
+                        };
+
+                        if(addTaskBtn) addTaskBtn.addEventListener('click', () => openTaskModal(false)); // Modo Creación
+                        if(closeModalBtn) closeModalBtn.addEventListener('click', closeTaskModal);
+                        if(cancelModalBtn) cancelModalBtn.addEventListener('click', closeTaskModal);
+                        if(modal) modal.addEventListener('click', (e) => {
+                            if (e.target === modal) closeTaskModal();
+                        });
+
+                        // --- Delegación de eventos para botones de Editar ---
+                        if (gridContainer) {
+                            gridContainer.addEventListener('click', async (e) => {
+                                // CAMBIO: Asegurarse de que el target es el botón (no el SVG)
+                                const editBtn = e.target.closest('.task-edit-btn');
+                                if (editBtn && tasksRef && distributionRef) {
+                                    const taskId = editBtn.dataset.id;
+                                    currentEditingTaskId = taskId; // Poner en modo edición
+
+                                    try {
+                                        // 1. Obtener datos de la tarea
+                                        const taskDoc = await getDoc(doc(tasksRef, taskId));
+                                        if (!taskDoc.exists()) throw new Error("La tarea no existe.");
+                                        const taskData = taskDoc.data();
+                                        
+                                        // 2. Obtener la columna actual
+                                        const distDoc = await getDoc(distributionRef);
+                                        const distData = distDoc.data() || {};
+                                        let columnId = distData[taskId] || 'col-operativo'; // Fallback
+
+                                        // --- Redirección de columna al editar (si viene de la fusionada) ---
+                                        if (roleIdMap[columnId]) {
+                                            columnId = roleIdMap[columnId];
+                                        }
+
+                                        // 3. Rellenar el formulario
+                                        document.getElementById('task-title').value = taskData.title;
+                                        document.getElementById('task-type').value = taskData.type;
+                                        document.getElementById('task-line').value = taskData.line;
+                                        taskColumnSelect.value = columnId;
+
+                                        // 4. Abrir el modal en modo edición
+                                        openTaskModal(true);
+
+                                    } catch (error) {
+                                        console.error("Error al cargar datos para editar:", error);
+                                        showModal("No se pudo cargar la tarea para editar.");
+                                        currentEditingTaskId = null; // Resetear
+                                    }
+                                }
+                            });
+                        }
+
+
+                        if (form) {
+                            form.addEventListener('submit', async (e) => {
+                                e.preventDefault();
+                                if (!tasksRef || !distributionRef) {
+                                    showModal("Error: La base de datos no está conectada.");
+                                    return;
+                                }
+                                
+                                saveModalBtn.disabled = true;
+                                saveModalBtn.innerText = currentEditingTaskId ? "Guardando..." : "Creando...";
+
+                                const taskData = {
+                                    title: document.getElementById('task-title').value,
+                                    type: document.getElementById('task-type').value,
+                                    line: document.getElementById('task-line').value,
+                                    line2: null // Dejar line2 nulo por ahora
+                                };
+                                const columnId = document.getElementById('task-column').value;
+
+                                try {
+                                    if (currentEditingTaskId) {
+                                        // --- LÓGICA DE EDICIÓN ---
+                                        const taskId = currentEditingTaskId;
+                                        
+                                        // 1. Actualizar definición de la tarea
+                                        await setDoc(doc(tasksRef, taskId), taskData, { merge: true });
+
+                                        // 2. Actualizar la ubicación (si cambió)
+                                        await setDoc(distributionRef, { [taskId]: columnId }, { merge: true });
+                                        
+                                        // 3. Re-renderizar la tarjeta en la UI
+                                        const card = document.querySelector(`.task-card[data-id="${taskId}"]`);
+                                        if (card) {
+                                            document.getElementById(columnId).appendChild(card);
+                                        }
+                                        console.log("Tarea actualizada:", taskId);
+
+                                    } else {
+                                        // --- LÓGICA DE CREACIÓN (Existente) ---
+                                        // 1. Guardar la definición de la tarea
+                                        const docRef = await addDoc(tasksRef, taskData);
+                                        console.log("Nueva tarea creada con ID:", docRef.id);
+                                        
+                                        // 3. Guardar su posición inicial
+                                        await setDoc(distributionRef, { [docRef.id]: columnId }, { merge: true });
+                                    }
+
+                                    closeTaskModal();
+                                } catch (error) {
+                                    console.error("Error al guardar tarea:", error);
+                                    showModal("Error al guardar la actividad. Revise la consola.");
+                                } finally {
+                                    saveModalBtn.disabled = false;
+                                    // El texto se resetea en closeTaskModal()
+                                }
+                            });
+                        }
+                    } // --- Fin de initializeTaskManager ---
+
+
+                    // --- 3. DEFINICIÓN: GESTOR DE MÉTRICAS ---
+                    function initializeMetricsManager(docRef) {
+                        if (!docRef) {
+                            console.error("Error: initializeMetricsManager fue llamado sin docRef.");
+                            return;
+                        }
+                        const manageBtn = document.getElementById('manage-metrics-btn');
+                        const modal = document.getElementById('metrics-modal');
+                        const closeModalBtn = document.getElementById('metrics-modal-close');
+                        const cancelModalBtn = document.getElementById('metrics-modal-cancel');
+                        const saveModalBtn = document.getElementById('metrics-modal-save');
+                        const addMetricBtns = document.querySelectorAll('.metric-add-btn');
+
+                        // CAMBIO: Eliminado el contenedor de Psicólogo Clínico
+                        const listContainers = {
+                            operativo: document.getElementById('metric-list-operativo'),
+                            gestion: document.getElementById('metric-list-gestion'),
+                            compartido: document.getElementById('metric-list-compartido')
+                        };
+                        const formContainers = {
+                            operativo: document.getElementById('metrics-form-operativo'),
+                            gestion: document.getElementById('metrics-form-gestion'),
+                            compartido: document.getElementById('metrics-form-compartido')
+                        };
+
+                        // CAMBIO: Métricas del Psicólogo Clínico fusionadas con Operativo
+                        const defaultMetrics = {
+                            operativo: [
+                                "Nº de visitas domiciliarias realizadas (por tipo).",
+                                "Tiempo de respuesta en visitas de duelo/crisis.",
+                                "Nº de seguimientos a incapacidades > 180 días.",
+                                "% de validaciones de teletrabajo completadas.",
+                                "% de reubicaciones laborales exitosas (seguimiento 3 meses).",
+                                "Avance en acciones del Comité de Humanización.",
+                                // Métricas Clínicas fusionadas:
+                                "Nº de casos SM atendidos vs. recuperados.",
+                                "Nº de intervenciones psicológicas (individual/grupal).",
+                                "% de adherencia a terapia en adicciones.",
+                                "Nivel de satisfacción con talleres de crecimiento.",
+                                "Tiempo de respuesta a incapacidades SM."
+                            ],
+                            gestion: [
+                                "% de adherencia al seguimiento de casos especiales.",
+                                "Nº de remisiones efectivas a psicología.",
+                                "% de cumplimiento en entrega de informes (trimestral).",
+                                "Tiempo de gestión de casos críticos (remoto)."
+                            ],
+                            compartido: [
+                                "Nº de talleres institucionales realizados vs. asistencia.",
+                                "Calificación promedio de los talleres (encuesta post).",
+                                "Cobertura de participación en campañas de bienestar.",
+                                "Nº de reemplazos cubiertos exitosamente."
+                            ]
+                        };
+
+                        const openMetricsModal = () => {
+                            if (modal) {
+                                modal.classList.remove('hidden');
+                                requestAnimationFrame(() => {
+                                    modal.style.opacity = '1';
+                                    modal.querySelector('#metrics-modal-content').style.opacity = '1';
+                                    modal.querySelector('#metrics-modal-content').style.transform = 'scale(1)';
+                                });
+                            }
+                        };
+                        const closeMetricsModal = () => {
+                            if (modal) {
+                                modal.querySelector('#metrics-modal-content').style.opacity = '0';
+                                modal.querySelector('#metrics-modal-content').style.transform = 'scale(0.95)';
+                                modal.style.opacity = '0';
+                                setTimeout(() => { modal.classList.add('hidden'); }, 300);
+                            }
+                        };
+                        const createMetricInput = (text = "", role) => {
+                            const container = document.createElement('div');
+                            container.className = 'metric-input-group';
+                            const input = document.createElement('input');
+                            input.type = 'text';
+                            input.className = 'metric-input';
+                            input.value = text;
+                            const deleteBtn = document.createElement('button');
+                            deleteBtn.type = 'button';
+                            deleteBtn.className = 'metric-delete-btn';
+                            deleteBtn.innerHTML = '&times;';
+                            deleteBtn.onclick = () => { container.remove(); };
+                            container.appendChild(input);
+                            container.appendChild(deleteBtn);
+                            if(formContainers[role]) {
+                                formContainers[role].appendChild(container);
+                            } else {
+                                console.warn(`Contenedor de formulario no encontrado para rol: ${role}`);
+                            }
+                        };
+
+                        const renderMetrics = (data) => {
+                            Object.values(listContainers).forEach(ul => { if (ul) ul.innerHTML = ''; });
+                            Object.values(formContainers).forEach(div => { if (div) div.innerHTML = ''; });
+                            
+                            // --- Mapeo de Rol (Para Fusión) ---
+                            const dataToRender = (data && Object.keys(data).length > 0) ? data : defaultMetrics;
+                            
+                            // Fusionar si los datos de la clave antigua están presentes
+                            if (dataToRender['psicologo-clinico'] && dataToRender.operativo) {
+                                dataToRender.operativo = dataToRender.operativo.concat(dataToRender['psicologo-clinico']);
+                                delete dataToRender['psicologo-clinico'];
+                                // Opcional: Persistir la fusión para limpiar la BD de métricas
+                                setDoc(docRef, dataToRender);
+                            } else if (dataToRender['psicologo-clinico']) {
+                                // Si solo existe la clave antigua, nombrarla operativo
+                                dataToRender.operativo = dataToRender['psicologo-clinico'];
+                                delete dataToRender['psicologo-clinico'];
+                                setDoc(docRef, dataToRender);
+                            }
+
+
+                            for (const role in dataToRender) {
+                                const metrics = dataToRender[role];
+                                const listUl = listContainers[role];
+                                
+                                if (!listContainers[role] || !formContainers[role]) {
+                                    // Esto solo advertirá para claves que no esperamos (ej. la vieja psicologo-clinico)
+                                    // Y no fallará si no existen las otras dos (gestion, compartido)
+                                    continue;
+                                }
+
+                                if (!metrics || metrics.length === 0) {
+                                    if (listUl) listUl.innerHTML = `<li class="text-gray-400 italic">No hay métricas definidas.</li>`;
+                                } else {
+                                    metrics.forEach(text => {
+                                        if (listUl) {
+                                            const li = document.createElement('li');
+                                            li.innerHTML = text.replace(/^(.*?):/, '<strong>$1:</strong>');
+                                            listUl.appendChild(li);
+                                        }
+                                        createMetricInput(text, role);
+                                    });
+                                }
+                            }
+                        };
+
+                        const saveMetrics = async () => {
+                            if (!docRef) {
+                                showModal("Error: No hay referencia a la base de datos de métricas.");
+                                return;
+                            }
+                            saveModalBtn.disabled = true;
+                            saveModalBtn.innerText = 'Guardando...';
+                            
+                            // CAMBIO: Eliminada la referencia a psicologo-clinico
+                            const newData = { operativo: [], gestion: [], compartido: [] };
+                            
+                            for (const role in formContainers) {
+                                const container = formContainers[role];
+                                if (container) {
+                                    const inputs = container.querySelectorAll('.metric-input');
+                                    inputs.forEach(input => {
+                                        if (input.value.trim()) {
+                                            if (newData[role]) {
+                                                newData[role].push(input.value.trim());
+                                            }
+                                        }
+                                    });
+                                }
+                            }
+                            try {
+                                await setDoc(docRef, newData);
+                                console.log("Métricas guardadas en Firestore.");
+                                closeMetricsModal();
+                            } catch (error) {
+                                console.error("Error al guardar métricas:", error);
+                                showModal("Error al guardar los cambios. Revise la consola.");
+                            } finally {
+                                saveModalBtn.disabled = false;
+                                saveModalBtn.innerText = 'Guardar Cambios';
+                            }
+                        };
+
+                        onSnapshot(docRef, async (docSnap) => {
+                            try {
+                                if (docSnap.exists() && docSnap.data()) {
+                                    console.log("Cargando métricas desde Firestore...");
+                                    renderMetrics(docSnap.data());
+                                } else {
+                                    console.log("No se encontraron métricas, guardando datos iniciales...");
+                                    await setDoc(docRef, defaultMetrics);
+                                }
+                            } catch (e) {
+                                console.error("Error al escuchar o renderizar métricas:", e);
+                            }
+                        }, (error) => {
+                            console.error("Error al escuchar métricas:", error);
+                            showModal("Error de conexión: No se pudieron cargar las métricas.");
+                        });
+
+                        if (manageBtn) manageBtn.addEventListener('click', openMetricsModal);
+                        if (closeModalBtn) closeModalBtn.addEventListener('click', closeMetricsModal);
+                        if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeMetricsModal);
+                        if (saveModalBtn) saveModalBtn.addEventListener('click', saveMetrics);
+                        addMetricBtns.forEach(btn => {
+                            btn.addEventListener('click', () => {
+                                const role = btn.dataset.role;
+                                // CAMBIO: Asegurarse de que el rol es válido (ya no es psicologo-clinico)
+                                if (role in formContainers) { 
+                                    createMetricInput("", role);
+                                }
+                            });
+                        });
+                        if(modal) modal.addEventListener('click', (e) => {
+                            if (e.target === modal) {
+                                closeMetricsModal();
+                            }
+                        });
+                    } // --- Fin de initializeMetricsManager ---
+
+
+                    // --- 4. AUTENTICACIÓN (El "Disparador") ---
+                    onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            console.log("Usuario autenticado:", user.uid);
+                            userId = user.uid;
+                            
+                            // --- 5. DEFINIR REFERENCIAS ---
+                            const distributionDocPath = `/artifacts/${appId}/public/data/taskDistribution`;
+                            taskDistributionDocRef = doc(db, distributionDocPath, "state");
+
+                            const metricsDocPath = `/artifacts/${appId}/public/data/metrics`;
+                            metricsDocRef = doc(db, metricsDocPath, "state");
+                            
+                            const tasksCollectionPath = `/artifacts/${appId}/public/data/tasks`;
+                            tasksCollectionRef = collection(db, tasksCollectionPath);
+
+
+                            // --- 6. EJECUTAR LÓGICA ---
+                            try {
+                                // Cargar tareas y luego inicializar zonas de drop
+                                loadAndDistributeTasks(taskDistributionDocRef, tasksCollectionRef);
+                                initializeDropZones(taskDistributionDocRef);
+                                initializeTaskManager(tasksCollectionRef, taskDistributionDocRef);
+                            } catch(e) {
+                                console.error("Error al iniciar Módulos de Tareas:", e);
+                                showModal("Error al iniciar el módulo de tareas.");
+                            }
+                            
+                            try {
+                                initializeMetricsManager(metricsDocRef);
+                            } catch(e) {
+                                console.error("Error al iniciar Gestor de Métricas:", e);
+                                showModal("Error al iniciar el módulo de métricas.");
+                            }
+
+                        } else {
+                            console.log("Usuario no autenticado, iniciando sesión...");
+                        }
+                    });
+
+                    // --- 7. Iniciar sesión ---
+                    const connectAuth = async () => {
+                        await signInAnonymously(auth);
+                        console.log("Forzando inicio de sesión anónimo en 'cambio-rol'.");
+                    };
+                    
+                    connectAuth();
+
+
+                } catch (e) {
+                    console.error("Error Crítico al iniciar Firebase:", e);
+                    showModal(`Error Crítico de Firebase: ${e.message}. La persistencia de datos está deshabilitada.`);
+                }
+            } // --- Fin de startFirebaseLogic ---
+
+
+            // --- Polling para esperar al SDK ---
+            function waitForFirebaseSdk() {
+                if (window.firebaseSDK && window.firebaseSDK.initializeApp) {
+                    console.log("Firebase SDK listo. Iniciando lógica...");
+                    startFirebaseLogic();
+                } else {
+                    console.warn("Esperando al SDK de Firebase...");
+                    setTimeout(waitForFirebaseSdk, 100); // Volver a chequear en 100ms
+                }
+            }
+            
+            waitForFirebaseSdk(); // Iniciar el chequeo
+
+        }); // <-- Fin de DOMContentLoaded
+    </script>
+
+</body>
+</html>
